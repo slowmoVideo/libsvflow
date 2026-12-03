@@ -19,14 +19,24 @@ class FlowField_sV;
 /**
   \brief Reads and writes Optical Flow fields.
 
-  Binary format description:
+  Version 1 (read and written):
   \code
-  "flow_sV" 0x1(char) width(int) height(int)
+  "flow_sV" 0x1(char) width(int32) height(int32)
   x0(float) y0(float) x1 y1 x2 y2 ... x[width*height-1] y[width*height-1]
   \endcode
-  The number after \c flow_sV describes the file version, this allows to e.g. add compression
-  in future. Width and height should match the image resolution. The following flow data
-  describes the movement of each pixel in x and y direction.
+
+  Version 2 (default for writing), all numbers little endian:
+  \code
+  "flow_sV" 0x2(char) width(int32) height(int32)
+  encoding(uint8) reserved(3 bytes, 0) payloadSize(uint64) crc32(uint32, of the payload)
+  payload
+  \endcode
+  Encoding 1: x0 y0 x1 y1 … as IEEE 754 half floats (16 bit; error < 0.02 px for flow below
+  64 px). Version 2 files are written to a temporary file and renamed, so a crash never
+  leaves a half-written file; a wrong size or checksum is reported when loading.
+
+  Width and height should match the image resolution. The flow data describes the movement
+  of each pixel in x and y direction.
   \see FlowField_sV
   */
 class FlowRW_sV
@@ -66,7 +76,9 @@ public:
     /** \fn readInfo(std::string)
       \return Information about the flow file (like dimension); Does not read the whole file and is therefore faster than load(std::string).
       */
-    static void save(std::string filename, FlowField_sV *flowField);
+    /// Writes the flow field; version 1 or 2. Throws FlowRWError if the file cannot be written.
+    static void save(std::string filename, FlowField_sV *flowField, int version = 2) noexcept(false);
+    /// Reads version 1 and 2. Throws FlowRWError for unreadable, truncated or damaged files.
     static FlowField_sV* load(std::string filename) noexcept(false);
 
     static FlowInfo_sV readInfo(std::string filename);
@@ -74,6 +86,8 @@ public:
 private:
     static const std::string m_magicNumber;
     static const char m_version;
+    static void saveV1(const std::string &filename, FlowField_sV *flowField);
+    static void saveV2(const std::string &filename, FlowField_sV *flowField);
 };
 
 #endif // FLOWRW_SV_H
