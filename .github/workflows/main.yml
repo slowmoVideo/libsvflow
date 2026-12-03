@@ -19,19 +19,19 @@ jobs:
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
         build-type: [ Debug, Release ]
+        include:
+        - cxxflags: -Wall -Wextra -Wpedantic -Werror
+        - os: windows-latest
+          cxxflags: /W4
 
     steps:
     - uses: actions/checkout@v7
 
     - name: Configure
-      shell: bash
-      run: |
-        if [ "$RUNNER_OS" = Windows ]; then
-          export CXXFLAGS="/W4"
-        else
-          export CXXFLAGS="-Wall -Wextra -Wpedantic -Werror"
-        fi
-        cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+      # Flags via env, not a bash script: Git Bash on Windows would turn /W4 into a path
+      env:
+        CXXFLAGS: ${{ matrix.cxxflags }}
+      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
 
     - name: Build
       run: cmake --build build --config ${{ matrix.build-type }} --parallel
