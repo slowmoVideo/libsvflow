@@ -16,7 +16,6 @@ the Free Software Foundation, either version 3 of the License, or
 #include <cstdio>
 #include <cstring>
 #include <fstream>
-#include <iostream>
 #include <vector>
 
 const std::string FlowRW_sV::m_magicNumber = "flow_sV";
@@ -220,12 +219,11 @@ FlowRW_sV::FlowInfo_sV FlowRW_sV::readInfo(std::string filename)
     file.read((char*) size, 8);
     info.width = int(getLE(size, 4));
     info.height = int(getLE(size + 4, 4));
+    // A file that cannot be read stays invalid (info.valid); the caller reports it
     if (file.rdstate() == std::ios::goodbit) {
         if (info.magic.compare(m_magicNumber) == 0 && (info.version == 1 || info.version == 2)) {
             info.valid = true;
         }
-    } else {
-        std::cerr << "Failed to read width/height from " << filename << "." << std::endl;
     }
     file.close();
 
